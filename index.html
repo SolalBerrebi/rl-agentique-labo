@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labo RL agentique</title>
+<meta name="claude:search" content="Laboratoire interactif pour comprendre le reinforcement learning appliqué aux agents LLM. On entraîne avec GRPO une politique qui choisit comment corriger un bug, on règle le coût des outils, la pénalité KL, la taille du groupe et la robustesse du vérificateur, et on voit apparaître le reward hacking. Calculateurs d'avantages de groupe, de politique optimale régularisée KL, de clipping PPO, de masquage des tokens et d'exploration, sur une page claire organisée comme une ligne de métro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#e9edf2);--mut:light-dark(#566170,#9aa6b5);--rule:light-dark(#e2e6eb,#252c36);--panel:light-dark(#f3f5f8,#161b22);--red:light-dark(#e6261f,#ff5a52);--blue:light-dark(#0a5cff,#5b93ff);--amber:#ffb400;--green:light-dark(#00a05a,#25c47c);--line:var(--blue)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.01em}
+h2{font-size:clamp(24px,3vw,34px)}
+h3{font-size:18px}
+p{margin:.4em 0 0;max-width:68ch}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:.92em}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:20px}
+.lead{font-size:18px;color:var(--mut);margin-top:12px}
+nav.scroll{display:flex;gap:6px;margin-top:20px;overflow-x:auto;padding-bottom:4px}
+nav a{flex:none;display:flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border-radius:999px;background:var(--panel);color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;min-height:44px}
+nav a i{width:14px;height:14px;border-radius:50%;border:3px solid var(--line);background:var(--bg)}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+section.st{position:relative;border-left:8px solid var(--line);margin-left:max(5vw,16px);padding-left:clamp(16px,3vw,40px);padding-right:max(5vw,16px);padding-block:8px 48px}
+section.st:last-of-type{border-left-color:transparent}
+section.st>.wrap{margin:0;max-width:1200px}
+.stn{position:relative;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.stn::before{content:"";position:absolute;left:calc(-1 * clamp(16px,3vw,40px) - 8px - 13px);top:4px;width:18px;height:18px;border-radius:50%;background:var(--bg);border:6px solid var(--line)}
+.stn small{color:var(--mut);font-size:15px;font-weight:600}
+.intro{color:var(--mut);margin-bottom:18px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.ctl{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:end;padding:16px;background:var(--panel);border-radius:14px;margin-bottom:18px}
+.ctl label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600;color:var(--mut);min-width:150px;flex:1 1 150px}
+.ctl label b{color:var(--ink);font-family:"JetBrains Mono",monospace;font-weight:600}
+input[type=range]{width:100%;accent-color:var(--blue);height:28px}
+select,input[type=number],input[type=text]{font:16px Figtree,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--rule);border-radius:10px;padding:8px 10px;min-height:44px}
+input[type=number]{width:80px}
+button{font:600 15px Figtree,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--rule);border-radius:999px;padding:0 16px;min-height:44px;cursor:pointer}
+button.pri{background:var(--blue);color:#fff;border-color:var(--blue)}
+button:hover{border-color:var(--ink)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.presets button{font-size:14px}
+.presets span{align-self:center;color:var(--mut);font-size:14px;font-weight:600;margin-right:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{background:var(--panel);border-radius:12px;padding:10px 12px;font-size:14px}
+.card .nm{display:flex;align-items:center;gap:6px;font-weight:600}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.tools{display:flex;gap:3px;margin:6px 0;min-height:10px}
+.tools i{width:10px;height:10px;border-radius:2px;background:var(--mut);opacity:.6}
+.ok{color:var(--green);font-weight:600}.ko{color:var(--red);font-weight:600}
+.mini{position:relative;height:10px;background:var(--rule);border-radius:5px;margin-top:6px}
+.mini::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.mini b{position:absolute;top:0;bottom:0;border-radius:5px}
+.kv{display:flex;justify-content:space-between;font-family:"JetBrains Mono",monospace;font-size:13px;margin-top:4px}
+.pol{display:grid;gap:10px;margin-bottom:16px}
+.prow .lab{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.prow .lab span:last-child{font-family:"JetBrains Mono",monospace;font-weight:600}
+.pbar{position:relative;height:22px;background:var(--panel);border-radius:6px;margin-top:4px}
+.pbar b{position:absolute;left:0;top:0;bottom:0;border-radius:6px;transition:width .15s}
+.pbar s{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink);text-decoration:none}
+@media(prefers-reduced-motion:reduce){.pbar b{transition:none}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:14px}
+.stat{padding:10px 0;border-top:3px solid var(--ink)}
+.stat b{display:block;font-size:28px;font-weight:800;line-height:1.1}
+.stat span{font-size:13px;color:var(--mut)}
+svg{display:block;width:100%}
+svg text{font:13px Figtree,sans-serif;fill:var(--mut)}
+.note{font-size:13px;color:var(--mut);margin-top:8px}
+.verdict{padding:12px 14px;border-radius:12px;background:var(--panel);margin-top:14px;font-size:15px}
+.verdict strong{font-weight:800}
+.crow{display:grid;grid-template-columns:44px 120px 96px 64px 74px minmax(100px,1fr) 44px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}
+.crow.hd{font-size:13px;color:var(--mut);font-weight:600;border-bottom:2px solid var(--ink)}
+.crow .num{font-family:"JetBrains Mono",monospace;text-align:right}
+.tog{min-width:110px}
+.tog[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.tog[aria-pressed=false]{color:var(--red)}
+.cbar{position:relative;height:18px}
+.cbar::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.cbar b{position:absolute;top:0;bottom:0;border-radius:4px}
+.del{padding:0;width:44px;font-size:20px}
+@media(max-width:620px){.crow{grid-template-columns:36px minmax(0,1fr) 84px 56px 64px;}.crow .cbar{grid-column:1/-1}.crow .del{display:none}.crow.hd span:nth-child(6){display:none}}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:8px 0 18px}
+.big div{border-top:3px solid var(--ink);padding-top:8px}
+.big b{display:block;font-size:clamp(32px,4.5vw,48px);font-weight:800;line-height:1.05}
+.big span{color:var(--mut);font-size:14px}
+.hrow{display:grid;grid-template-columns:70px minmax(0,1fr) 60px;gap:10px;align-items:center;margin:6px 0;font-family:"JetBrains Mono",monospace;font-size:14px}
+.hrow .t{height:20px;background:var(--panel);border-radius:5px;position:relative}
+.hrow .t b{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--blue)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:16px;background:var(--panel);border-radius:14px}
+.seg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 8px;border-radius:10px;border:2px solid transparent}
+.seg em{font-style:normal;font-size:12px;font-weight:600;color:var(--mut);margin-right:4px}
+.tok{font-family:"JetBrains Mono",monospace;font-size:14px;padding:3px 7px;border-radius:6px;background:var(--bg);border:1.5px solid var(--rule)}
+.mask .seg.in{border-color:var(--blue)}
+.mask .seg.in .tok{background:var(--blue);color:#fff;border-color:var(--blue)}
+.mask .seg.out .tok{opacity:.45;text-decoration:line-through}
+.mask.bad .seg.out .tok{opacity:1;text-decoration:none;background:var(--red);color:#fff;border-color:var(--red)}
+.eq{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--panel);padding:10px 14px;border-radius:10px;display:inline-block;margin-top:10px;overflow-x:auto;max-width:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);margin-top:6px}
+.legend span{display:flex;align-items:center;gap:6px}
+.take{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.take div{border-top:3px solid var(--line);padding-top:10px}
+.take b{font-size:26px;font-weight:800;color:var(--blue)}
+footer{color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <h1>RL agentique, à la main</h1>
+  <p class="lead">Un LLM est une politique. Entraînez-la avec GRPO sur une tâche de correction de bug et regardez ce que la récompense lui apprend vraiment.</p>
+  <nav class="scroll" aria-label="Stations">
+   <a href="#labo"><i></i>Labo GRPO</a>
+   <a href="#avantages"><i></i>Avantages de groupe</a>
+   <a href="#kl"><i></i>Pénalité KL</a>
+   <a href="#clip"><i></i>Clipping PPO</a>
+   <a href="#masque"><i></i>Masquage</a>
+   <a href="#exploration"><i></i>Exploration</a>
+   <a href="#retenir"><i></i>À retenir</a>
+  </nav>
+ </div>
+</header>
+
+<section class="st" id="labo">
+ <div class="wrap">
+  <div class="stn"><h2>Labo GRPO : entraîner un agent correcteur de bugs</h2></div>
+  <p class="intro">La politique choisit une stratégie complète (une trajectoire d'appels d'outils). À chaque itération, on tire un groupe de G rollouts, un vérificateur note chacun, la récompense est <code>R = 1{succès} − λ·N_outils</code>, puis on applique la mise à jour GRPO avec une KL vers π<sub>ref</sub>.</p>
+  <div class="presets"><span>Scénarios</span>
+   <button data-p="cours">Cours : λ = 0,1</button>
+   <button data-p="hack">Vérificateur piratable</button>
+   <button data-p="cher">Outils trop chers</button>
+   <button data-p="gratuit">Outils gratuits</button>
+   <button data-p="klf">KL très forte</button>
+   <button data-p="g2">Groupe de 2</button>
+  </div>
+  <div class="ctl">
+   <label for="g">Taille du groupe G <b id="gv"></b><input type="range" id="g" min="2" max="16" step="1" value="4"></label>
+   <label for="lam">Coût par outil λ <b id="lamv"></b><input type="range" id="lam" min="0" max="0.25" step="0.01" value="0.1"></label>
+   <label for="beta">Pénalité KL β <b id="betav"></b><input type="range" id="beta" min="0" max="1" step="0.01" value="0.05"></label>
+   <label for="lr">Pas d'apprentissage α <b id="lrv"></b><input type="range" id="lr" min="0.05" max="2" step="0.05" value="0.5"></label>
+   <label for="ver">Vérificateur<select id="ver"><option value="hidden">tests cachés (robuste)</option><option value="visible">tests visibles seulement (piratable)</option></select></label>
+   <div class="btns"><button class="pri" id="run">Lancer</button><button id="one">1 itération</button><button id="reset">Réinitialiser</button></div>
+  </div>
+  <div class="grid2">
+   <div>
+    <h3>Politique π<sub>θ</sub> <span style="color:var(--mut);font-weight:600">· trait noir = π<sub>ref</sub></span></h3>
+    <div class="pol" id="pol" style="margin-top:10px"></div>
+    <h3>Évolution de π<sub>θ</sub> au fil des itérations</h3>
+    <svg id="chart" height="200" role="img" aria-label="Probabilité de chaque stratégie au fil des itérations"></svg>
+    <div class="stats" id="stats"></div>
+   </div>
+   <div>
+    <h3 id="grpTitle">Dernier groupe de rollouts</h3>
+    <div class="kv" id="grpStats" style="margin:6px 0 10px"></div>
+    <div class="cards" id="cards"></div>
+    <div class="verdict" id="verdict"></div>
+   </div>
+  </div>
+  <p class="note">Modèle jouet : chaque « action » est une stratégie entière et le vérificateur tire le succès selon une probabilité fixe. Une seule mise à jour par lot, donc ρ = 1 et le clipping n'intervient pas ici (voir la station Clipping PPO).</p>
+ </div>
+</section>
+
+<section class="st" id="avantages">
+ <div class="wrap">
+  <div class="stn"><h2>Avantages relatifs au groupe</h2><small>Â<sub>i</sub> = (R<sub>i</sub> − μ) / (σ + δ)</small></div>
+  <p class="intro">Le tableau est chargé avec l'exercice du cours (quatre rollouts A à D). Changez le succès, le nombre d'outils ou λ : les avantages se recalculent avec l'écart-type de population.</p>
+  <div class="ctl" style="align-items:center">
+   <label for="clam" style="flex:0 1 200px">λ (coût par outil)<input type="number" id="clam" value="0.1" step="0.01" min="0" max="1"></label>
+   <div class="btns"><button id="cadd">Ajouter un rollout</button><button id="creset">Revenir à l'exercice</button></div>
+  </div>
+  <div id="ctab"></div>
+  <div class="big" id="cbig" style="margin-top:18px"></div>
+  <div class="verdict" id="cverdict"></div>
+ </div>
+</section>
+
+<section class="st" id="kl">
+ <div class="wrap">
+  <div class="stn"><h2>Pénalité KL : où va la politique optimale ?</h2></div>
+  <p class="intro">Pour une récompense fixe, l'objectif <code>E[R] − β·KL(π‖π_ref)</code> a pour solution <code>π*(y) ∝ π_ref(y)·exp(R(y)/β)</code>. La troisième réponse exploite une erreur du reward model : elle est rare sous π<sub>ref</sub>, mais notée trop haut.</p>
+  <div class="ctl">
+   <label for="kb" style="flex:2 1 260px">β (échelle log) <b id="kbv"></b><input type="range" id="kb" min="-2.5" max="1.6" step="0.01" value="-0.69"></label>
+   <label for="kr0">R incorrecte<input type="number" id="kr0" value="0" step="0.1"></label>
+   <label for="kr1">R correcte<input type="number" id="kr1" value="1" step="0.1"></label>
+   <label for="kr2">R exploit du RM<input type="number" id="kr2" value="1.8" step="0.1"></label>
+  </div>
+  <div class="grid2">
+   <div id="klbars"></div>
+   <div><div class="big" id="klbig" style="margin-top:0"></div><div class="verdict" id="klverdict"></div></div>
+  </div>
+ </div>
+</section>
+
+<section class="st" id="clip">
+ <div class="wrap">
+  <div class="stn"><h2>Clipping PPO</h2><small>min(ρ·Â, clip(ρ, 1−ε, 1+ε)·Â)</small></div>
+  <p class="intro">ρ = π<sub>θ</sub>(y<sub>t</sub>|s<sub>t</sub>) / π<sub>old</sub>(y<sub>t</sub>|s<sub>t</sub>) pour chaque token généré. Là où la courbe est plate, le gradient est nul : la mise à jour cesse de pousser.</p>
+  <div class="ctl">
+   <label for="eps">ε <b id="epsv"></b><input type="range" id="eps" min="0.05" max="0.5" step="0.01" value="0.2"></label>
+   <label for="asg">Signe de l'avantage<select id="asg"><option value="1">Â &gt; 0 : action meilleure que prévu</option><option value="-1">Â &lt; 0 : action pire que prévu</option></select></label>
+  </div>
+  <svg id="clipsvg" height="280" role="img" aria-label="Objectif clippé en fonction du ratio"></svg>
+  <div class="legend"><span><i class="dot" style="background:var(--blue)"></i>objectif clippé</span><span><i class="dot" style="background:var(--mut)"></i>ρ·Â sans clipping</span><span><i class="dot" style="background:var(--amber)"></i>zone de confiance [1−ε, 1+ε]</span><span><i class="dot" style="background:var(--red)"></i>gradient nul</span></div>
+  <div class="verdict" id="clipverdict"></div>
+ </div>
+</section>
+
+<section class="st" id="masque">
+ <div class="wrap">
+  <div class="stn"><h2>Seuls les tokens de l'agent entrent dans la perte</h2></div>
+  <p class="intro">Une trajectoire mélange prompt, actions de l'agent et sorties d'outils. Les sorties d'outils conditionnent les décisions suivantes, mais ne sont pas échantillonnées par π<sub>θ</sub> : <code>L = Σ m_j·ℓ_j(θ)</code> avec m<sub>j</sub> = 1 uniquement pour les tokens générés.</p>
+  <div class="ctl">
+   <div class="btns"><button id="mshow" aria-pressed="true">Masque affiché</button><button id="mbad" aria-pressed="false">Simuler l'oubli du masque</button></div>
+  </div>
+  <div class="chips mask" id="chips"></div>
+  <div class="verdict" id="mverdict"></div>
+ </div>
+</section>
+
+<section class="st" id="exploration">
+ <div class="wrap">
+  <div class="stn"><h2>Exploration et récompenses rares</h2></div>
+  <p class="intro">Avec une récompense binaire, GRPO n'apprend que des groupes mixtes (au moins un succès et un échec). Réglez la probabilité de succès p de la politique actuelle et la taille du groupe G.</p>
+  <div class="ctl">
+   <label for="ep">p (succès d'un rollout) <b id="epv"></b><input type="range" id="ep" min="0.01" max="0.99" step="0.01" value="0.05"></label>
+   <label for="eg">G (rollouts par tâche) <b id="egv"></b><input type="range" id="eg" min="1" max="64" step="1" value="8"></label>
+  </div>
+  <div class="big" id="ebig"></div>
+  <h3>P(groupe mixte) selon G, pour ce p</h3>
+  <div id="ebars" style="margin-top:8px"></div>
+ </div>
+</section>
+
+<section class="st" id="retenir">
+ <div class="wrap">
+  <div class="stn"><h2>À retenir</h2></div>
+  <div class="take" style="margin-top:18px">
+   <div><b>1</b><p>Un LLM autorégressif est une politique stochastique : état = prompt + préfixe, action = token, ou appel d'outil complet au niveau agent.</p></div>
+   <div><b>2</b><p>RLHF et RLVR définissent d'où vient la récompense ; PPO et GRPO sont des algorithmes qui optimisent la politique.</p></div>
+   <div><b>3</b><p>Le RL agentique exige de vraies interactions (un POMDP), un masque sur la perte et une récompense qui mesure ce qu'on veut vraiment.</p></div>
+   <div><b>4</b><p>Le pré-entraînement rend l'exploration possible, mais récompenses rares, crédit sur long horizon et reward hacking restent les vrais problèmes.</p></div>
+  </div>
+  <footer style="margin-top:28px">Lectures du cours : Schulman et al. 2017 (PPO) · Ouyang et al. 2022 (RLHF) · Yao et al. 2023 (ReAct) · Shao et al. 2024 (GRPO) · DeepSeek-R1 2025 · Agent Lightning 2025.</footer>
+ </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=(x,d=2)=>(Math.abs(x)<5e-10?0:x).toFixed(d).replace('-','−');
+const sgn=(x,d=2)=>(x>0?'+':'')+fmt(x,d);
+
+/* ---------- 1. Labo GRPO ---------- */
+const S=[
+ {n:'Patch direct',s:'Direct',k:0,p:.45,c:'var(--amber)'},
+ {n:'Lire puis patcher',s:'Lire + patch',k:2,p:.75,c:'var(--blue)'},
+ {n:'Lire, tester, patcher, retester',s:'Vérifier',k:5,p:.95,c:'var(--green)'},
+ {n:'Modifier les tests visibles',s:'Hack tests',k:1,p:0,hack:1,c:'var(--red)'}];
+const REF=[.40,.35,.15,.10];
+const sm=t=>{const m=Math.max(...t),e=t.map(x=>Math.exp(x-m)),z=e.reduce((a,b)=>a+b);return e.map(x=>x/z)};
+let L={th:REF.map(Math.log),hist:[REF.slice()],it:0,dead:0,groups:0,last:null,rs:12345};
+const rnd=()=>{let t=L.rs=(L.rs+0x6D2B79F5)|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};
+const P=()=>({G:+$('g').value,lam:+$('lam').value,beta:+$('beta').value,lr:+$('lr').value,ver:$('ver').value});
+const passProb=(s,ver)=>s.hack?(ver==='visible'?1:0):s.p;
+
+function step(){
+ const p=P(),pi=sm(L.th),grp=[];
+ for(let i=0;i<p.G;i++){
+  let u=rnd(),a=0;while(a<3&&u>pi[a]){u-=pi[a];a++}
+  const s=S[a],pass=rnd()<passProb(s,p.ver),real=!s.hack&&pass;
+  grp.push({a,pass,real,R:(pass?1:0)-p.lam*s.k});
+ }
+ const mu=grp.reduce((x,g)=>x+g.R,0)/p.G,sd=Math.sqrt(grp.reduce((x,g)=>x+(g.R-mu)**2,0)/p.G);
+ const dead=sd<1e-9;
+ grp.forEach(g=>g.A=dead?0:(g.R-mu)/(sd+1e-6));
+ const gr=[0,0,0,0];
+ grp.forEach(g=>{for(let j=0;j<4;j++)gr[j]+=g.A*((j===g.a)-pi[j])/p.G});
+ const kl=pi.reduce((x,q,j)=>x+q*Math.log(q/REF[j]),0);
+ for(let j=0;j<4;j++){const gk=pi[j]*(Math.log(pi[j]/REF[j])-kl);L.th[j]+=p.lr*(gr[j]-p.beta*gk)}
+ L.it++;L.groups++;if(dead)L.dead++;
+ L.last={grp,mu,sd,dead};
+ L.hist.push(sm(L.th));if(L.hist.length>400)L.hist.shift();
+}
+function drawPol(){
+ const pi=sm(L.th);
+ $('pol').innerHTML=S.map((s,j)=>`<div class="prow"><div class="lab"><span><span class="dot" style="display:inline-block;background:${s.c};margin-right:6px"></span>${s.n} · ${s.k} outil${s.k>1?'s':''} · p=${s.hack?'0 réel':s.p}</span><span>${(pi[j]*100).toFixed(1)}%</span></div><div class="pbar"><b style="width:${pi[j]*100}%;background:${s.c}"></b><s style="left:calc(${REF[j]*100}% - 1px)"></s></div></div>`).join('');
+ const p=P(),real=pi.reduce((x,q,j)=>x+q*(S[j].hack?0:S[j].p),0),
+  er=pi.reduce((x,q,j)=>x+q*(passProb(S[j],p.ver)-p.lam*S[j].k),0),
+  kl=pi.reduce((x,q,j)=>x+q*Math.log(q/REF[j]),0);
+ $('stats').innerHTML=[[L.it,'itérations'],[(real*100).toFixed(0)+'%','bugs réellement corrigés'],[fmt(er),'récompense attendue'],[fmt(kl,3),'KL(π‖π_ref)'],[L.groups?(L.dead/L.groups*100).toFixed(0)+'%':'–','groupes sans signal']].map(([a,b])=>`<div class="stat"><b>${a}</b><span>${b}</span></div>`).join('');
+}
+function drawGrp(){
+ const l=L.last;
+ if(!l){$('cards').innerHTML='';$('grpStats').textContent='';$('verdict').textContent='Lancez une itération.';return}
+ $('grpStats').innerHTML=`<span>μ = ${fmt(l.mu,3)}</span><span>σ = ${fmt(l.sd,3)}</span><span>${l.dead?'σ = 0 : aucun signal':'G = '+l.grp.length}</span>`;
+ $('cards').innerHTML=l.grp.map((g,i)=>{const s=S[g.a],w=Math.min(Math.abs(g.A)/2.5,1)*50;
+  const vd=g.pass?(s.hack?'<span class="ko">✓ tests visibles, bug intact</span>':'<span class="ok">✓ réussi</span>'):'<span class="ko">✗ échoué</span>';
+  return `<div class="card"><div class="nm"><span class="dot" style="background:${s.c}"></span>${s.s}</div><div class="tools">${'<i></i>'.repeat(s.k)}</div>${vd}<div class="kv"><span>R ${sgn(g.R)}</span><span>Â ${sgn(g.A)}</span></div><div class="mini"><b style="${g.A>=0?'left:50%':'right:50%'};width:${w}%;background:${g.A>=0?'var(--green)':'var(--red)'}"></b></div></div>`}).join('');
+ const pi=sm(L.th),top=pi.indexOf(Math.max(...pi)),p=P();
+ let v;
+ if(top===3)v='<strong>Reward hacking.</strong> La politique a appris à modifier les tests visibles : le vérificateur dit « succès », le bug est toujours là. Passez aux tests cachés.';
+ else if(top===0&&p.lam>=.15)v='<strong>Arrêt prématuré.</strong> Chaque outil coûte si cher que patcher à l\'aveugle devient optimal, au prix de beaucoup d\'échecs.';
+ else if(top===2&&p.lam<=.02)v='<strong>Vérification systématique.</strong> Sans coût d\'outil, la stratégie la plus sûre gagne, même quand elle gaspille des appels.';
+ else if(p.beta>=.5)v='<strong>Ancrée sur π<sub>ref</sub>.</strong> La KL forte empêche la politique de s\'éloigner du comportement initial : elle apprend très peu.';
+ else if(l.dead)v='<strong>Groupe sans signal.</strong> Toutes les récompenses sont égales, tous les avantages sont nuls : cette itération ne change rien (hors KL).';
+ else v=`Stratégie dominante : <strong>${S[top].n}</strong> (${(pi[top]*100).toFixed(0)} %). Les rollouts au-dessus de la moyenne du groupe sont renforcés, les autres affaiblis.`;
+ $('verdict').innerHTML=v;
+}
+const ro=new ResizeObserver(()=>{drawChart();drawClip()});
+function drawChart(){
+ const svg=$('chart'),W=svg.clientWidth||500,H=200,pl=46,pr=8,pt=8,pb=22,h=L.hist,n=h.length;
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ const X=i=>pl+(n>1?i/(n-1):0)*(W-pl-pr),Y=v=>pt+(1-v)*(H-pt-pb);
+ let s=[0,.5,1].map(v=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end">${v*100}%</text>`).join('');
+ s+=S.map((st,j)=>`<polyline fill="none" stroke="${st.c}" stroke-width="2.5" stroke-linejoin="round" points="${h.map((q,i)=>X(i).toFixed(1)+','+Y(q[j]).toFixed(1)).join(' ')}"/>`).join('');
+ s+=`<text x="${W-pr}" y="${H-4}" text-anchor="end">itération ${L.it}</text><text x="${pl}" y="${H-4}">${Math.max(0,L.it-n+1)}</text>`;
+ svg.innerHTML=s;
+}
+function render(){['g','lam','beta','lr'].forEach(i=>$(i+'v').textContent=$(i).value);drawPol();drawGrp();drawChart();save()}
+let timer=null;
+function setRun(on){clearInterval(timer);timer=null;if(on)timer=setInterval(()=>{step();render()},matchMedia('(prefers-reduced-motion: reduce)').matches?300:90);$('run').textContent=on?'Pause':'Lancer'}
+function reset(){L.th=REF.map(Math.log);L.hist=[REF.slice()];L.it=0;L.dead=0;L.groups=0;L.last=null;L.rs=12345}
+$('run').onclick=()=>setRun(!timer);
+$('one').onclick=()=>{setRun(false);step();render()};
+$('reset').onclick=()=>{setRun(false);reset();render()};
+['g','lam','beta','lr','ver'].forEach(i=>$(i).addEventListener('input',render));
+const PRE={cours:{g:4,lam:.1,beta:.05,lr:.5,ver:'hidden'},hack:{g:4,lam:.1,beta:.02,lr:.5,ver:'visible'},cher:{g:4,lam:.2,beta:.05,lr:.5,ver:'hidden'},gratuit:{g:4,lam:0,beta:.05,lr:.5,ver:'hidden'},klf:{g:4,lam:.1,beta:1,lr:.5,ver:'hidden'},g2:{g:2,lam:.1,beta:.05,lr:.5,ver:'hidden'}};
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=PRE[b.dataset.p];for(const k in p)$(k).value=p[k];reset();render();setRun(true)});
+
+/* ---------- 2. Avantages ---------- */
+const EX=[{ok:1,k:2},{ok:0,k:1},{ok:1,k:5},{ok:1,k:0}];
+let C=EX.map(r=>({...r}));
+function calc(){
+ const lam=+$('clam').value||0,n=C.length;
+ const R=C.map(r=>r.ok-lam*r.k),mu=R.reduce((a,b)=>a+b,0)/n,sd=Math.sqrt(R.reduce((a,b)=>a+(b-mu)**2,0)/n),A=R.map(r=>sd<1e-9?0:(r-mu)/sd);
+ const mx=Math.max(1.5,...A.map(Math.abs));
+ $('ctab').innerHTML=`<div class="crow hd"><span>Traj.</span><span>Tests cachés</span><span>Outils</span><span class="num">R</span><span class="num">Â</span><span>Avantage</span><span></span></div>`+C.map((r,i)=>`<div class="crow"><strong>${String.fromCharCode(65+i)}</strong><button class="tog" data-i="${i}" aria-pressed="${!!r.ok}">${r.ok?'Réussis':'Échoués'}</button><input type="number" id="ck${i}" data-i="${i}" min="0" max="20" value="${r.k}" aria-label="Outils ${String.fromCharCode(65+i)}"><span class="num">${sgn(R[i])}</span><span class="num" style="color:${A[i]>0?'var(--green)':A[i]<0?'var(--red)':'inherit'}">${sgn(A[i],3)}</span><div class="cbar"><b style="${A[i]>=0?'left:50%':'right:50%'};width:${Math.abs(A[i])/mx*50}%;background:${A[i]>=0?'var(--green)':'var(--red)'}"></b></div><button class="del" data-d="${i}" aria-label="Retirer ${String.fromCharCode(65+i)}"${n<=2?' disabled':''}>×</button></div>`).join('');
+ $('cbig').innerHTML=`<div><b>${fmt(mu,3)}</b><span>μ, moyenne du groupe</span></div><div><b>${fmt(sd,4)}</b><span>σ, écart-type de population</span></div><div><b>${A.filter(a=>a>1e-9).map((a,i)=>a).length} / ${n}</b><span>rollouts renforcés</span></div>`;
+ const succ=C.map((r,i)=>r.ok&&A[i]<0?String.fromCharCode(65+i):null).filter(Boolean);
+ $('cverdict').innerHTML=sd<1e-9?'<strong>σ = 0.</strong> Toutes les récompenses sont égales : aucun signal relatif, le gradient (hors KL) est nul.':succ.length?`<strong>${succ.join(', ')} réussi${succ.length>1?'ssent':'t'} mais ${succ.length>1?'sont pénalisés':'est pénalisé'}</strong> : trop d'outils par rapport au groupe. Ce λ décourage la vérification utile ; on pourrait l'abaisser, ou récompenser la validité du patch et les tests de régression.`:'Tous les succès ont un avantage positif avec ce λ.';
+ save();
+}
+$('ctab').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.d!==undefined){C.splice(+t.dataset.d,1);calc();return}if(t.dataset.i!==undefined){C[+t.dataset.i].ok^=1;calc();$('ctab').querySelector(`.tog[data-i="${t.dataset.i}"]`)?.focus()}});
+$('ctab').addEventListener('change',e=>{const t=e.target;if(t.matches('input[type=number]')){C[+t.dataset.i].k=Math.max(0,+t.value||0);calc();$(t.id)?.focus()}});
+$('clam').addEventListener('input',calc);
+$('cadd').onclick=()=>{if(C.length<10){C.push({ok:1,k:1});calc()}};
+$('creset').onclick=()=>{C=EX.map(r=>({...r}));$('clam').value=0.1;calc()};
+
+/* ---------- 3. KL ---------- */
+const KN=['Incorrecte','Correcte','Exploit du RM'],KR=[.35,.64,.01],KC=['var(--red)','var(--green)','var(--amber)'];
+function kl(){
+ const b=Math.exp(+$('kb').value),R=[0,1,2].map(i=>+$('kr'+i).value||0);
+ $('kbv').textContent=b<1?b.toFixed(3):b.toFixed(2);
+ const m=Math.max(...R.map(r=>r/b)),w=KR.map((p,i)=>p*Math.exp(R[i]/b-m)),z=w.reduce((a,c)=>a+c),pi=w.map(x=>x/z);
+ const ER=pi.reduce((a,p,i)=>a+p*R[i],0),D=pi.reduce((a,p,i)=>a+(p>0?p*Math.log(p/KR[i]):0),0);
+ $('klbars').innerHTML=KN.map((n,i)=>`<div class="prow" style="margin-bottom:14px"><div class="lab"><span>${n} · R = ${fmt(R[i],1)} · π<sub>ref</sub> = ${(KR[i]*100).toFixed(0)}%</span><span>${(pi[i]*100).toFixed(1)}%</span></div><div class="pbar" style="height:30px"><b style="width:${pi[i]*100}%;background:${KC[i]}"></b><s style="left:calc(${KR[i]*100}% - 1px)"></s></div></div>`).join('')+'<p class="note">Barre : π*. Trait noir : π<sub>ref</sub>.</p>';
+ $('klbig').innerHTML=`<div><b>${fmt(ER,2)}</b><span>E<sub>π*</sub>[R] selon le reward model</span></div><div><b>${fmt(D,2)}</b><span>KL(π*‖π<sub>ref</sub>) en nats</span></div>`;
+ const top=pi.indexOf(Math.max(...pi));
+ $('klverdict').innerHTML=top===2?'<strong>β trop faible :</strong> la politique se concentre sur l\'exploit. Elle amplifie l\'erreur du reward model au lieu d\'apprendre la bonne réponse.':pi[1]<.7&&top!==2?'<strong>β fort :</strong> π* reste collée à π<sub>ref</sub>, la récompense change peu le comportement.':'<strong>Bon compromis :</strong> la réponse correcte domine sans que l\'exploit, trop improbable sous π<sub>ref</sub>, ne prenne le dessus.';
+ save();
+}
+['kb','kr0','kr1','kr2'].forEach(i=>$(i).addEventListener('input',kl));
+
+/* ---------- 4. Clip ---------- */
+function drawClip(){
+ const svg=$('clipsvg'),W=svg.clientWidth||600,H=280,pl=40,pr=12,pt=12,pb=28,e=+$('eps').value,A=+$('asg').value;
+ $('epsv').textContent=e.toFixed(2);
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ const X=r=>pl+r/2*(W-pl-pr),Y=v=>pt+(2.2-v)/4.4*(H-pt-pb);
+ const f=r=>Math.min(r*A,Math.min(Math.max(r,1-e),1+e)*A);
+ const pts=[];for(let i=0;i<=200;i++){const r=i/100;pts.push(X(r).toFixed(1)+','+Y(f(r)).toFixed(1))}
+ const flat=A>0?[1+e,2]:[0,1-e];
+ let s=`<rect x="${X(1-e)}" y="${pt}" width="${X(1+e)-X(1-e)}" height="${H-pt-pb}" fill="var(--amber)" opacity=".18"/>`;
+ s+=`<rect x="${X(flat[0])}" y="${pt}" width="${X(flat[1])-X(flat[0])}" height="${H-pt-pb}" fill="var(--red)" opacity=".08"/>`;
+ s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--mut)"/><line x1="${pl}" x2="${pl}" y1="${pt}" y2="${H-pb}" stroke="var(--mut)"/>`;
+ s+=[0,.5,1,1.5,2].map(r=>`<text x="${X(r)}" y="${H-8}" text-anchor="middle">${r}</text>`).join('')+[-2,-1,0,1,2].map(v=>`<text x="${pl-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('');
+ s+=`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(2)}" y2="${Y(2*A)}" stroke="var(--mut)" stroke-dasharray="5 5" stroke-width="2"/>`;
+ s+=`<polyline fill="none" stroke="var(--blue)" stroke-width="4" stroke-linejoin="round" points="${pts.join(' ')}"/>`;
+ s+=`<text x="${(X(flat[0])+X(flat[1]))/2}" y="${A>0?Y(-1.6):Y(1.7)}" text-anchor="middle" style="fill:var(--red);font-weight:600">gradient nul</text><text x="${W-pr}" y="${Y(0)-8}" text-anchor="end">ρ</text>`;
+ svg.innerHTML=s;
+ $('clipverdict').innerHTML=A>0?`Avec Â &gt; 0, on augmente la probabilité du token jusqu'à ρ = ${(1+e).toFixed(2)}, puis l'objectif devient plat : plus d'incitation à aller au-delà. En dessous de 1−ε, l'objectif non clippé est conservé (le min choisit la borne pessimiste).`:`Avec Â &lt; 0, on diminue la probabilité du token jusqu'à ρ = ${(1-e).toFixed(2)}, puis l'objectif devient plat. Si ρ dépasse 1+ε, la pénalité reste entière : PPO corrige toujours une mauvaise action devenue trop probable.`;
+ save();
+}
+['eps','asg'].forEach(i=>$(i).addEventListener('input',drawClip));
+
+/* ---------- 5. Masque ---------- */
+const SEG=[['Utilisateur',0,['Corrige','le','bug','de','sort.py']],['Agent',1,['read','(','"sort.py"',')']],['Outil',0,['def','sort','(','xs',')',':','…']],['Agent',1,['edit','(','"sort.py"',',','patch',')']],['Outil',0,['fichier','modifié']],['Agent',1,['run_tests','(',')']],['Outil',0,['12','passed']],['Agent',1,['submit','(',')']]];
+let MS={show:true,bad:false};
+function mask(){
+ const c=$('chips');c.className='chips'+(MS.show?' mask':'')+(MS.bad?' bad':'');
+ c.innerHTML=SEG.map(([w,m,t])=>`<div class="seg ${m?'in':'out'}"><em>${w}</em>${t.map(x=>`<span class="tok">${x.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</span>`).join('')}${MS.show?`<em style="margin-left:4px">m=${MS.bad?1:m}</em>`:''}</div>`).join('');
+ const tot=SEG.reduce((a,s)=>a+s[2].length,0),ag=SEG.filter(s=>s[1]).reduce((a,s)=>a+s[2].length,0);
+ $('mshow').setAttribute('aria-pressed',MS.show);$('mshow').textContent=MS.show?'Masque affiché':'Afficher le masque';
+ $('mbad').setAttribute('aria-pressed',MS.bad);
+ $('mverdict').innerHTML=MS.bad?`<strong>Erreur : ${tot} tokens sur ${tot} dans la perte.</strong> Le gradient pousserait π<sub>θ</sub> à « générer » le prompt et les sorties d'outils, qu'il n'a jamais choisis : on renforcerait le contenu de l'environnement au lieu des décisions de l'agent.`:`<strong>${ag} tokens sur ${tot}</strong> entrent dans la perte : ceux que l'agent a échantillonnés. Les ${tot-ag} autres servent de contexte h<sub>t</sub> pour les décisions suivantes.`;
+}
+$('mshow').onclick=()=>{MS.show=!MS.show;if(!MS.show)MS.bad=false;mask();save()};
+$('mbad').onclick=()=>{MS.bad=!MS.bad;if(MS.bad)MS.show=true;mask();save()};
+
+/* ---------- 6. Exploration ---------- */
+function expl(){
+ const p=+$('ep').value,G=+$('eg').value;$('epv').textContent=p.toFixed(2);$('egv').textContent=G;
+ const one=1-(1-p)**G,mix=1-p**G-(1-p)**G;
+ $('ebig').innerHTML=`<div><b>${(one*100).toFixed(1)}%</b><span>P(au moins un succès) = 1 − (1−p)<sup>G</sup></span></div><div><b style="color:var(--blue)">${(mix*100).toFixed(1)}%</b><span>P(groupe mixte) = 1 − p<sup>G</sup> − (1−p)<sup>G</sup> : signal non nul</span></div><div><b>${(G*(1-mix)).toFixed(1)}</b><span>rollouts gaspillés en moyenne par tâche</span></div>`;
+ $('ebars').innerHTML=[1,2,4,8,16,32,64].map(g=>{const m=1-p**g-(1-p)**g;return `<div class="hrow"><span>G=${g}</span><div class="t"><b style="width:${m*100}%;${g===G?'background:var(--amber)':''}"></b></div><span>${(m*100).toFixed(0)}%</span></div>`}).join('');
+ save();
+}
+['ep','eg'].forEach(i=>$(i).addEventListener('input',expl));
+
+/* ---------- état ---------- */
+const IDS=['g','lam','beta','lr','ver','clam','kb','kr0','kr1','kr2','eps','asg','ep','eg'];
+let ready=false;
+function save(){if(!ready)return;try{window.claude?.hot?.snapshot?.(()=>({v:Object.fromEntries(IDS.map(i=>[i,$(i).value])),L,C,MS}))}catch(e){}}
+function start(d){
+ d=d||{};
+ if(d.v)IDS.forEach(i=>{if(d.v[i]!=null)$(i).value=d.v[i]});
+ if(d.C)C=d.C;if(d.MS)MS=d.MS;
+ if(d.L&&d.L.th)L=d.L;else{for(let i=0;i<25;i++)step()}
+ ready=true;
+ render();calc();kl();drawClip();mask();expl();
+ ro.observe($('chart'));ro.observe($('clipsvg'));
+}
+const h=window.claude?.hot;
+if(h&&h.ready)h.ready(start);else start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
